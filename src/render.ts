@@ -11,7 +11,7 @@
 
 import { icon } from "./icons.js";
 import type { FactMap } from "./facts.js";
-import { stripLinks } from "./links.js";
+import { linkTarget, stripLinks } from "./links.js";
 import { anchorHref, escapeHtml, headingId, inline, type SectionHref } from "./inline.js";
 export { UnknownFactError, escapeHtml, inline, type SectionHref } from "./inline.js";
 import { CODE_TONES, isGroup, type DocBlock, type DocIdentity, type DocImage, type DocPage, type DocSection, type DocSet } from "./schema.js";
@@ -139,7 +139,9 @@ export function renderBlock(
             return `<div class="dd-cards">${block.items
                 .map(({ title, text: body, href, label }) => {
                     const tag = href ? "a" : "article";
-                    const target = href ? ` href="${escapeHtml(href)}"` : "";
+                    const link = href ? linkTarget(href) : undefined;
+                    const url = link?.kind === "section" ? sectionHref(link.id) : href;
+                    const target = url ? ` href="${escapeHtml(url)}"` : "";
                     const action = label
                         ? `<span class="dd-card-label">${text(label)}${href ? '<span aria-hidden="true"> &rarr;</span>' : ""}</span>`
                         : "";

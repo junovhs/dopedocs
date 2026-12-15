@@ -9,3 +9,4 @@ export * from "./shot-image.js";
 export { validateReference } from "./reference.js";
 export { createSearchIndex, type SearchEntry } from "./search.js";
 export { API_METHODS, generateApiSamples, type ApiMethod, type ApiSamples } from "./api.js";
+export * from "./projects.js";
