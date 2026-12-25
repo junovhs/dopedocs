@@ -134,7 +134,11 @@ export type DocBlock =
           before: { title: string; text: string };
           after: { title: string; text: string };
       }
-    | { kind: "keys"; rows: [keys: string, does: string][] }
+    | {
+          kind: "keys";
+          /** A list of keys is one press, and each gets its own cap: `[["Ctrl", "K"], "Find"]`. */
+          rows: [keys: string | string[], does: string][];
+      }
     | { kind: "table"; head: string[]; rows: string[][] }
     | {
           kind: "facts";
@@ -160,6 +164,13 @@ export type DocBlock =
           columns?: 2 | 3;
           /** Optional accessible name for the group of figures. */
           label?: string;
+      }
+    | {
+          kind: "tour";
+          /** One picture with numbered points on it, and the words for each point beside it. */
+          image: DocImage;
+          /** `x` and `y` are percent of the picture's width and height. */
+          points: { x: number; y: number; title: string; text: string }[];
       }
     | {
           kind: "video";
@@ -524,6 +535,7 @@ export type FindingCode =
     | "article-without-date"
     | "stale-fact"
     | "invalid-tabs"
+    | "invalid-tour"
     | "empty-disclosure-summary"
     | "empty-math"
     | "empty-image-alt"
@@ -666,7 +678,9 @@ function proseOf(block: DocBlock): string[] {
                 block.after.text,
             ];
         case "keys":
-            return block.rows.flat();
+            return block.rows.flat(2);
+        case "tour":
+            return [...(block.image.caption ? [block.image.caption] : []), ...block.points.flatMap(({ title, text }) => [title, text])];
         case "table":
             return [...block.head, ...block.rows.flat()];
         case "facts":
@@ -834,7 +848,14 @@ export function validate(docs: DocSet, options: ValidateOptions = {}): Finding[]
                     ? [block]
                     : block.kind === "gallery"
                       ? block.images
-                      : [];
+                      : block.kind === "tour"
+                        ? [block.image]
+                        : [];
+            if (block.kind === "tour" && (!block.points.length || block.points.some(({ x, y, title }) =>
+                !title.trim() || !(x >= 0 && x <= 100 && y >= 0 && y <= 100)))) {
+                findings.push({ code: "invalid-tour", severity: "fatal", sectionId: id,
+                    message: `A tour in "${id}" needs points, each with a title and a place from 0 to 100 percent.` });
+            }
             for (const image of images) {
                 if (!image.alt.trim()) {
                     findings.push({

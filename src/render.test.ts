@@ -383,7 +383,7 @@ export const everyBlockKindIsRendered: Record<DocBlock["kind"], true> = {
     facts: true,
     image: true,
     gallery: true,
-    video: true,
+    video: true, tour: true,
 };
 
 /* ── Release identity ────────────────────────────────────────────────────── */

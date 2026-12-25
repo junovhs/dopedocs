@@ -155,6 +155,9 @@ const panel = mountPanel(document.body, docs);
 document.querySelector("[data-open-docs]")?.addEventListener("click", () => panel.open());
 ```
 
+Pass `{ paged: true }` for a long manual: the panel opens on a front page of
+chapters, shows one page at a time and reopens where the reader left off.
+
 The panel manages keyboard focus, Escape, chapter disclosures and URL updates.
 A direct server request to a section URL gets the generated static page. In
 Astro, import your browser entry from a processed `<script>` in your page.

@@ -69,6 +69,8 @@ beforeAll(async () => {
             cpSync(join(root, path), join(pkg.scratch, path), { recursive: true });
         }
     }
+    // Some npm versions run `prepare` even with --ignore-scripts, and the scratch copy has no sources to build.
+    writeFileSync(join(pkg.scratch, 'package.json'), JSON.stringify({ ...manifest, scripts: {} }));
     const packed = spawnCommand('npm', ['pack', '--ignore-scripts', '--json'], { cwd: pkg.scratch, encoding: 'utf8' });
     expect(packed.status, packed.stdout + packed.stderr).toBe(0);
     packedRoot = join(pkg.scratch, 'unpacked');

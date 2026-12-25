@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.0 - unreleased
+
+- **Cover:** `index: "cover"` makes `/docs/` a front page with a card for each
+  chapter. The whole document moves to `/docs/all/`, and pages, `llms.txt`
+  readers and the sitemap find it there.
+- **Picture tours:** a `tour` block puts numbered marks on one picture and the
+  words for each beside it. Pointing at the words lifts their mark.
+- **Key caps:** a list of keys in a `keys` row, such as `["Ctrl", "K"]`, draws a
+  cap for each key.
+- **Focused rail:** `rail: "focused"` opens only the chapter being read.
+- **Paged panel:** `mountPanel(target, docs, { paged: true })` starts on a front
+  page, shows one page at a time and reopens where the reader left off.
+
+Existing documents build byte for byte as before.
+
 ## 0.10.1 - 2026-10-31
 
 - **Fix:** the bar's manual/reference toggle is styled on manual pages too. Its

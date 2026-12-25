@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createServer } from 'node:http';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildPackage } from './built-package.mjs';
@@ -59,8 +59,6 @@ for (const surface of ['static', 'panel']) {
         expect(await rail.locator('summary').filter({ hasText: 'Nested' }).isVisible()).toBe(true);
         expect(await rail.locator('summary').filter({ hasText: 'Elsewhere' }).isVisible()).toBe(false);
         await expect.poll(() => page.evaluate(() => document.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
-        const review = '/home/juno/dopedocs-review/NAV-04'; mkdirSync(review, { recursive: true });
-        await page.screenshot({ animations: 'disabled', path: join(review, surface + '-filtered.png') });
         await input.fill('nothing matches');
         expect(await rail.locator('[role=status]').textContent()).toBe('No matching pages.');
         await page.keyboard.press('Escape');
@@ -72,7 +70,6 @@ for (const surface of ['static', 'panel']) {
         expect(await rail.getByRole('link', { name: 'Guide', exact: true }).isVisible()).toBe(true);
         await page.keyboard.press('Escape');
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.screenshot({ animations: 'disabled', path: join(review, surface + '-phone.png') });
         await page.close();
     });
 }
