@@ -82,7 +82,7 @@ for (const surface of ['static', 'panel']) {
         expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('untouched');
         await button.focus();
         await page.keyboard.press('Enter');
-        await expect.poll(() => root.locator('#overview .dd-copy-status').textContent()).toBe('Page copied.');
+        await expect.poll(() => root.locator(':is(#overview, [data-dd-page="overview"]) .dd-copy-status').textContent()).toBe('Page copied.');
         const content = await page.evaluate(() => navigator.clipboard.readText());
         expect(content.replace(/\s+/g, ' ')).toBe('Overview The offer includes Seven seats. Setup Read carefully and continue. Install choices npm sh npm install toolkit --save pnpm sh pnpm install toolkit --save More help Closed detail with Seven seats. x squared Name Value Seats Seven seats https://example.com/product/docs/overview/');
         expect(content).toContain('The offer includes Seven seats.');
@@ -106,7 +106,7 @@ for (const surface of ['static', 'panel']) {
         await page.screenshot({ path: join(screenshotRoot, surface + '-phone.png') });
         if (surface === 'panel') {
             await page.evaluate(async () => {
-                const retained = document.querySelector('#overview .dd-copy-button');
+                const retained = document.querySelector(':is(#overview, [data-dd-page="overview"]) .dd-copy-button');
                 panel.destroy();
                 await navigator.clipboard.writeText('after destroy');
                 retained.click();
@@ -127,7 +127,7 @@ for (const surface of ['static', 'panel']) {
         const button = page.getByRole('button', { name: 'Copy page: Overview', exact: true });
         await button.focus();
         await page.keyboard.press('Space');
-        const status = page.locator('#overview .dd-copy-status');
+        const status = page.locator(':is(#overview, [data-dd-page="overview"]) .dd-copy-status');
         await expect.poll(() => status.textContent()).toBe('Could not copy. Select the page text and copy it manually.');
         expect(await status.getAttribute('role')).toBe('status');
         expect(await button.evaluate(el => el === document.activeElement)).toBe(true);

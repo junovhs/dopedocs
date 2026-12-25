@@ -38,7 +38,7 @@ export function mountCopy(root: ParentNode, canonical: (id: string) => string): 
             status.textContent = "";
             try {
                 const content = text(section).replace(/\n{3,}/g, "\n\n").trim();
-                await navigator.clipboard.writeText(`${content}\n\n${canonical(section.id)}`);
+                await navigator.clipboard.writeText(`${content}\n\n${canonical(section.dataset.ddPage ?? section.id)}`);
                 if (live) status.textContent = "Page copied.";
             } catch {
                 if (live) status.textContent = "Could not copy. Select the page text and copy it manually.";

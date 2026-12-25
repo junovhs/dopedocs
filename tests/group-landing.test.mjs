@@ -68,7 +68,7 @@ test.skipIf(!chromium)('panel label selects landing once, updates URL and readin
     const root = reader.locator('.dd-overlay');
     const group = root.locator('[data-dd-group=chapter]');
     await expect.poll(() => group.getAttribute('open')).not.toBeNull();
-    expect(await root.locator('.dd-section').evaluateAll(els => els.map(el => el.id))).toEqual(['before', 'overview', 'first']);
+    expect(await root.locator('.dd-section').evaluateAll(els => els.map(el => el.dataset.ddPage))).toEqual(['before', 'overview', 'first']);
     expect(await root.locator('.dd-nav > .dd-nav-list [data-dd-link=overview]').count()).toBe(1);
     await root.locator('summary a').click();
     await reader.waitForURL(url + '/docs/overview/');

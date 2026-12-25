@@ -14,6 +14,11 @@
   page, shows one page at a time and reopens where the reader left off.
 - **Search order:** the page about a word comes before pages that only mention
   it: first titles, then questions and keywords, then text.
+- **Fix, ids in the panel:** a page called `welcome` no longer shares its id
+  with the host's own `#welcome`, and equal headings on two pages no longer
+  share one. Pages and headings in the panel carry the panel's prefix; find a
+  page by `[data-dd-page="welcome"]` if your styles or scripts used its id. A
+  heading's link is now its address on the website.
 
 Existing documents build byte for byte as before, apart from the search index.
 

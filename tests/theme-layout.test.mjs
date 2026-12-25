@@ -62,7 +62,7 @@ for (const surface of ['static', 'panel']) {
             expect(await page.evaluate(() => {
                 let behavior;
                 document.querySelector('.dd-body').scrollTo = options => { behavior = options.behavior; };
-                window.panel.open(document.querySelector('.dd-section').id);
+                window.panel.open(document.querySelector('.dd-section').dataset.ddPage);
                 return behavior;
             })).toBe('auto');
         }

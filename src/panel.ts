@@ -94,7 +94,7 @@ export function activeSectionId(
     const atEnd =
         container.scrollTop + container.clientHeight >=
         container.scrollHeight - END_SLACK;
-    if (atEnd) return sections[sections.length - 1]!.id;
+    if (atEnd) return pageOf(sections[sections.length - 1]!);
 
     // Measured against the container's own viewport rather than via offsetTop.
     // A section's offsetParent is the positioned shell, not the scrolling
@@ -102,11 +102,36 @@ export function activeSectionId(
     // container — the bar — and comparing it to scrollTop is silently wrong by
     // that much, which reads as the rail lagging one section behind.
     const line = container.getBoundingClientRect().top + container.clientHeight * READ_LINE;
-    let id = sections[0]!.id;
+    let id = pageOf(sections[0]!);
     for (const section of sections) {
-        if (section.getBoundingClientRect().top <= line) id = section.id;
+        if (section.getBoundingClientRect().top <= line) id = pageOf(section);
     }
     return id;
+}
+
+/** The page a section shows. Its own id is prefixed inside a panel, see `ownIds`. */
+const pageOf = (section: HTMLElement): string => section.dataset.ddPage ?? section.id;
+
+/**
+ * Prefixes the ids of the panel's pages and headings.
+ *
+ * A panel lives in its host's document, where a page called `welcome` would
+ * share its id with the host's own `#welcome`: styles and scripts meant for one
+ * find both. Headings such as "Options" also repeat from page to page.
+ */
+function ownIds(sections: HTMLElement[], prefix: string, urlFor: (id: string) => string): void {
+    for (const section of sections) {
+        const page = section.id;
+        section.dataset.ddPage = page;
+        section.id = `${prefix}-${page}`;
+        for (const heading of section.querySelectorAll<HTMLElement>(".dd-heading[id]")) {
+            const name = heading.id;
+            heading.dataset.ddHeading = name;
+            heading.id = `${section.id}--${name}`;
+            // The address that works for anyone it is shared with.
+            heading.querySelector(".dd-heading-link")?.setAttribute("href", `${urlFor(page)}#${name}`);
+        }
+    }
 }
 
 /** A section's top in its scroll container's coordinates. */
@@ -212,6 +237,10 @@ export function mountPanel(
     target.appendChild(root);
     const themeStyle = getComputedStyle(root);
     root.classList.add(...structuralClasses(Object.fromEntries(Object.keys(structuralKeywords).map(token => [token, themeStyle.getPropertyValue(token)]))));
+    /** The path a section is read at. */
+    const urlFor = (id?: string) => (id ? `${basePath}/${id}/` : `${basePath}/`);
+    const sectionEls = [...root.querySelectorAll<HTMLElement>(".dd-section[id]")];
+    ownIds(sectionEls, contentId, urlFor);
     const destroyFilter = options.railFilter ? mountRailFilter(root.querySelector(".dd-nav")!, typeof options.railFilter === "object" ? options.railFilter.shortcut : undefined) : () => {};
     const destroySearch = mountSearch(root);
     const destroyTabs = mountTabs(root);
@@ -222,14 +251,10 @@ export function mountPanel(
     const body = root.querySelector<HTMLElement>(".dd-body")!;
     const skip = root.querySelector<HTMLAnchorElement>(".dd-skip")!;
     const main = root.querySelector<HTMLElement>(".dd-main")!;
-    const sectionEls = [...root.querySelectorAll<HTMLElement>(".dd-section[id]")];
     const navLinks = [...root.querySelectorAll<HTMLElement>("[data-dd-link]")];
     const groups = [...root.querySelectorAll<HTMLDetailsElement>("[data-dd-group]")];
 
     /* --- url ------------------------------------------------------------- */
-
-    /** The path a section is read at. */
-    const urlFor = (id?: string) => (id ? `${basePath}/${id}/` : `${basePath}/`);
 
     /** Moves the address to a section without adding a history entry. */
     const replaceUrl = (id: string) => {
@@ -313,7 +338,7 @@ export function mountPanel(
     function show(id: string | null): void {
         shown = id;
         root.querySelector(".dd-front")!.classList.toggle("is-shown", !id);
-        for (const el of sectionEls) el.classList.toggle("is-shown", el.id === id);
+        for (const el of sectionEls) el.classList.toggle("is-shown", pageOf(el) === id);
         const index = ordered.findIndex((page) => page.id === id);
         const step = (page: DocPage | undefined, rel: string, label: string) => page
             ? `<a rel="${rel}" href="${escapeHtml(urlFor(page.id))}" data-dd-link="${escapeHtml(page.id)}"><span class="dd-pager-label">${label}</span><span class="dd-pager-title">${escapeHtml(page.title)}</span></a>`
@@ -327,16 +352,30 @@ export function mountPanel(
     /** Scrolls a section into view and holds it active. */
     function scrollTo(id: string, smooth = false): void {
         if (paged) return show(id);
-        const el = root.querySelector<HTMLElement>(`.dd-section[id="${CSS.escape(id)}"]`);
+        const el = sectionEls.find((section) => pageOf(section) === id);
         if (!el) return;
+        moveTo(el, smooth);
+        pinned = id;
+        setActive(id);
+    }
+
+    /** Scrolls the panel, and only the panel, to an element in it. */
+    function moveTo(el: HTMLElement, smooth: boolean): void {
         const motion = getComputedStyle(root).getPropertyValue('--dd-motion').trim();
         const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
         body.scrollTo({
             top: offsetWithin(body, el) - 20,
             behavior: smooth && motion !== 'none' && !root.classList.contains('dd-motion-none') && !reduced ? "smooth" : "auto",
         });
-        pinned = id;
-        setActive(id);
+    }
+
+    /** Shows a heading of the page being read, and puts it in the address. */
+    function toHeading(name: string, smooth = false): void {
+        const el = [...root.querySelectorAll<HTMLElement>("[data-dd-heading]")]
+            .find((heading) => heading.dataset.ddHeading === name && pageOf(heading.closest(".dd-section")!) === activeId);
+        if (!el) return;
+        moveTo(el, smooth);
+        if (syncUrl) history.replaceState({ dopedocs: activeId }, "", `${urlFor(activeId!)}#${name}`);
     }
 
     /* --- open / close ---------------------------------------------------- */
@@ -423,6 +462,15 @@ export function mountPanel(
             return;
         }
         if (el.closest("[data-dd-front]")) return show(null);
+        const heading = el.closest(".dd-heading-link")?.closest<HTMLElement>("[data-dd-heading]");
+        if (heading) {
+            event.preventDefault();
+            const page = pageOf(heading.closest(".dd-section")!);
+            pinned = page;
+            setActive(page);
+            toHeading(heading.dataset.ddHeading!, true);
+            return;
+        }
         const anchor = el.closest<HTMLElement>("a[data-dd-link]");
         if (anchor) {
             event.preventDefault();
@@ -504,7 +552,9 @@ export function mountPanel(
     // Back a no-op.
     if (syncUrl) {
         const id = sectionFromPath(location.pathname);
+        const name = location.hash.slice(1);
         if (id !== undefined) doOpen(id ?? undefined, false);
+        if (id && name) toHeading(name);
     }
 
     return {

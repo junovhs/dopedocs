@@ -14,8 +14,8 @@ const docs = {
     entity: { name: 'Example', url: 'https://example.com', notToBeConfusedWith: [] },
     facts: {}, sections: [
         page('welcome', 'Welcome', [tour([{ x: 10, y: 20, title: 'The menu', text: 'Open **files** here.' }, { x: 90, y: 50, title: 'The canvas', text: 'Draw here.' }])]),
-        { id: 'basics', title: 'Basics', children: [page('first', 'First steps', [{ kind: 'p', text: 'Go on to [Keys](#keys).' }]), page('keys', 'Keys', [{ kind: 'keys', rows: [[['Ctrl', 'K'], 'Find'], ['Esc', 'Close']] }])] },
-        { id: 'more', title: 'More', landing: page('about-more', 'About more'), children: [{ ...page('last', 'Last'), keywords: ['keys'] }] },
+        { id: 'basics', title: 'Basics', children: [page('first', 'First steps', [{ kind: 'p', text: 'Go on to [Keys](#keys).' }]), page('keys', 'Keys', [{ kind: 'heading', text: 'More' }, { kind: 'keys', rows: [[['Ctrl', 'K'], 'Find'], ['Esc', 'Close']] }])] },
+        { id: 'more', title: 'More', landing: page('about-more', 'About more'), children: [{ ...page('last', 'Last', [{ kind: 'heading', text: 'More' }]), keywords: ['keys'] }] },
     ],
 };
 const build = (options) => buildStatic(docs, { now: new Date('2026-12-25'), ...options });
@@ -88,7 +88,7 @@ test.skipIf(!chromium)('the paged panel shows one page, follows links and reopen
     tab.on('pageerror', (e) => errors.push(e.message));
     await tab.goto(url);
     await tab.waitForFunction(() => !!window.panel);
-    const seen = () => tab.evaluate(() => [...document.querySelectorAll('.dd-front, .dd-section')].filter((e) => e.checkVisibility()).map((e) => e.id || 'front'));
+    const seen = () => tab.evaluate(() => [...document.querySelectorAll('.dd-front, .dd-section')].filter((e) => e.checkVisibility()).map((e) => e.dataset.ddPage || 'front'));
     await tab.evaluate(() => window.panel.open());
     expect(await seen()).toEqual(['front']);
     await tab.click('.dd-chapter a[data-dd-link="first"]');
@@ -103,6 +103,31 @@ test.skipIf(!chromium)('the paged panel shows one page, follows links and reopen
     await tab.click('[data-dd-front]');
     expect(await seen()).toEqual(['front']);
     expect(errors).toEqual([]);
+    await tab.close();
+});
+
+test.skipIf(!chromium)('the panel shares no id with its host or between its pages, and a heading keeps its address', async () => {
+    const tab = await browser.newPage();
+    // The host is an app with a window of its own called "welcome", which hides its bar while that window is open.
+    await tab.route(`${url}/docs/last/`, async (route) => {
+        const body = (await (await route.fetch({ url })).text()).replace(', syncUrl: false', '');
+        await route.fulfill({ contentType: 'text/html', body: `<style>body:has(#welcome:not([hidden])) #bar { display: none }</style><div id="welcome" hidden></div><div id="bar">Bar</div>${body}` });
+    });
+    await tab.goto(`${url}/docs/last/#more`);
+    await tab.waitForFunction(() => !!window.panel);
+    expect(await tab.evaluate(() => {
+        const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
+        return ids.filter((id, i) => ids.indexOf(id) !== i);
+    })).toEqual([]);
+    expect(await tab.locator('#bar').evaluate((e) => getComputedStyle(e).display)).toBe('block');
+    expect(await tab.evaluate(() => window.panel.activeId)).toBe('last');
+    expect(tab.url()).toBe(`${url}/docs/last/#more`);
+    await tab.evaluate(() => window.panel.open('keys'));
+    const link = tab.locator('[data-dd-page="keys"] .dd-heading-link');
+    expect(await link.getAttribute('href')).toBe('/docs/keys/#more');
+    await link.click();
+    expect(tab.url()).toBe(`${url}/docs/keys/#more`);
+    expect(await tab.evaluate(() => window.panel.activeId)).toBe('keys');
     await tab.close();
 });
 
