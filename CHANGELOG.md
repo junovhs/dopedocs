@@ -12,8 +12,10 @@
 - **Focused rail:** `rail: "focused"` opens only the chapter being read.
 - **Paged panel:** `mountPanel(target, docs, { paged: true })` starts on a front
   page, shows one page at a time and reopens where the reader left off.
+- **Search order:** the page about a word comes before pages that only mention
+  it: first titles, then questions and keywords, then text.
 
-Existing documents build byte for byte as before.
+Existing documents build byte for byte as before, apart from the search index.
 
 ## 0.10.1 - 2026-10-31
 

@@ -15,7 +15,7 @@ const docs = {
     facts: {}, sections: [
         page('welcome', 'Welcome', [tour([{ x: 10, y: 20, title: 'The menu', text: 'Open **files** here.' }, { x: 90, y: 50, title: 'The canvas', text: 'Draw here.' }])]),
         { id: 'basics', title: 'Basics', children: [page('first', 'First steps', [{ kind: 'p', text: 'Go on to [Keys](#keys).' }]), page('keys', 'Keys', [{ kind: 'keys', rows: [[['Ctrl', 'K'], 'Find'], ['Esc', 'Close']] }])] },
-        { id: 'more', title: 'More', landing: page('about-more', 'About more'), children: [page('last', 'Last')] },
+        { id: 'more', title: 'More', landing: page('about-more', 'About more'), children: [{ ...page('last', 'Last'), keywords: ['keys'] }] },
     ],
 };
 const build = (options) => buildStatic(docs, { now: new Date('2026-12-25'), ...options });
@@ -103,5 +103,23 @@ test.skipIf(!chromium)('the paged panel shows one page, follows links and reopen
     await tab.click('[data-dd-front]');
     expect(await seen()).toEqual(['front']);
     expect(errors).toEqual([]);
+    await tab.close();
+});
+
+test.skipIf(!chromium)('search puts the page about a word before pages that only mention it', async () => {
+    const tab = await browser.newPage();
+    const found = async () => {
+        await tab.locator('.dd-search-input').fill('keys');
+        return tab.locator('.dd-search-results a').allTextContents();
+    };
+    const best = ['Keys', 'Last', 'First steps'];
+    await tab.goto(url);
+    await tab.waitForFunction(() => window.panel);
+    await tab.evaluate(() => window.panel.open());
+    expect(await found()).toEqual(best);
+    const out = build({ search: true });
+    await tab.setContent(out['docs/welcome/index.html'].replace(/<script src[^>]*><\/script>/g, ''));
+    await tab.addScriptTag({ content: out['docs/search.js'] });
+    expect(await found()).toEqual(best);
     await tab.close();
 });
