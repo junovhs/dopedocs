@@ -18,7 +18,7 @@ import { referenceScript, renderReference, renderReferenceRail, validateReferenc
 import { icon } from "./icons.js";
 import { headingId, plainText as plain } from "./inline.js";
 import type { FactMap } from "./facts.js";
-import { escapeHtml, inline, renderBlock, renderBody, renderLead, renderSection, type SectionHref } from "./render.js";
+import { escapeHtml, inline, renderBlock, renderBody, renderCover, renderLead, renderSection, type SectionHref } from "./render.js";
 import {
     hasFatal,
     validate,
@@ -64,6 +64,13 @@ const ROBOTS_META: Record<Indexing, string> = {
 };
 
 export interface BuildStaticOptions {
+    /**
+     * What `/docs/` shows. `"whole"`, the default, is the complete document on one page.
+     * `"cover"` is a front page with a card for each chapter; the complete document moves to `/docs/all/`.
+     */
+    index?: "whole" | "cover";
+    /** `"focused"` opens only the chapter being read. Default `"open"`: every chapter. */
+    rail?: "open" | "focused";
     /** Enable local search enhancement; true adds a self-hosted search script. Default false. */
     search?: boolean;
     /** Filter rail titles; true uses the `/` focus shortcut. Default false. */
@@ -125,6 +132,9 @@ export interface BuildStaticOptions {
      */
     fullManualNote?: false | { section?: string; index?: string };
 }
+
+/** Where the complete document lives when `/docs/` is a cover. */
+const WHOLE = "all";
 
 /** The default wording of the full-manual note. */
 export const DEFAULT_FULL_MANUAL_NOTE = {
@@ -252,6 +262,8 @@ interface PageInput {
     skipScriptPath: string;
     /** Marks a single section's page, whose own title is the page's h1. */
     section?: boolean;
+    /** Marks the front page: the chapters as cards. */
+    cover?: boolean;
     /** Marks an article or the articles index: one centred column, no rail. */
     article?: boolean;
     /** Marks the developer reference: rows of prose beside code, full width (DEC-20). */
@@ -304,7 +316,7 @@ ${jsonLd(graph)}
 <a class="dd-skip" href="#${contentId}">Skip to content</a>
 ${chrome.bar}
 <div class="dd-body${input.reference ? " dd-body--reference" : ""}">
-<main id="${contentId}" tabindex="-1" class="dd-page${input.section ? " dd-page--section" : ""}${input.article ? " dd-page--article" : ""}${input.reference ? " dd-page--reference" : ""}">
+<main id="${contentId}" tabindex="-1" class="dd-page${input.section ? " dd-page--section" : ""}${input.cover ? " dd-page--cover" : ""}${input.article ? " dd-page--article" : ""}${input.reference ? " dd-page--reference" : ""}">
 <article>
 ${body}
 </article>
@@ -737,7 +749,7 @@ export function buildStatic(
     /** Native disclosures work without script; a landing links the chapter label. */
     const railItem = (s: DocSection, currentId?: string): string =>
         isGroup(s)
-            ? `<li><details class="dd-nav-group" open>` +
+            ? `<li><details class="dd-nav-group"${options.rail !== "focused" || pagesOf([s]).some(({ page }) => page.id === currentId) ? " open" : ""}>` +
               `<summary>${icon("chevron-right")}${s.landing ? navLink({ ...s.landing, title: s.title }, currentId) : escapeHtml(s.title)}</summary>` +
               `<ul class="dd-nav-list">` +
               s.children.map((child) => railItem(child, currentId)).join("") +
@@ -781,6 +793,12 @@ export function buildStatic(
        every page, in text people see too, is how an AI assistant that lands
        on one section learns the whole manual is one read away. */
 
+    const cover = options.index === "cover";
+    const wholeUrl = cover ? urlFor(WHOLE) : indexUrl;
+    const wholePath = cover ? pathFor(WHOLE) : indexPath;
+    if (cover && all.some(({ section }) => section.id === WHOLE)) {
+        throw new Error(`dopedocs: with a cover, "${WHOLE}" is the complete document's address; rename that section.`);
+    }
     const noteText = options.fullManualNote === false
         ? undefined
         : { ...DEFAULT_FULL_MANUAL_NOTE, ...options.fullManualNote };
@@ -789,8 +807,8 @@ export function buildStatic(
             values[key] ?? m,
         );
     const indexLink =
-        `<a href="${escapeHtml(indexPath)}">` +
-        `${escapeHtml(indexUrl.replace(/^https?:\/\//, ""))}</a>`;
+        `<a href="${escapeHtml(wholePath)}">` +
+        `${escapeHtml(wholeUrl.replace(/^https?:\/\//, ""))}</a>`;
     const sectionNote = noteText
         ? `<p class="dd-fullnote">${fill(noteText.section, {
               title: escapeHtml(docs.title),
@@ -813,10 +831,45 @@ export function buildStatic(
 
     /* --- index --------------------------------------------------------- */
 
-    out[`${prefix}index.html`] = page({
-        title: docs.title,
+    const siteNode = {
+        "@type": siteType,
+        "@id": `${origin}/#website`,
+        url: origin,
+        name: docs.entity.name,
+        publisher: { "@id": entityId },
+    };
+    if (cover) {
+        out[`${prefix}index.html`] = page({
+            title: docs.title,
+            description: plain(docs.lead, facts, "the document lead"),
+            canonical: indexUrl,
+            entity: docs.entity,
+            stylesheet: options.stylesheet,
+            indexing,
+            cover: true,
+            chrome: { bar, rail: railFor() },
+            skipScriptPath: `${indexPath}skip.js`,
+            whole: { url: wholeUrl, title: `${docs.title}, complete on one page` },
+            body: renderLead(docs, links) + renderCover(docs, links) +
+                `<p class="dd-fullnote"><a href="${escapeHtml(wholePath)}">Complete manual (one page)</a></p>`,
+            graph: {
+                "@context": "https://schema.org",
+                "@graph": [entityJson, siteNode, {
+                    "@type": indexType,
+                    "@id": `${indexUrl}#page`,
+                    url: indexUrl,
+                    name: docs.title,
+                    isPartOf: { "@id": `${origin}/#website` },
+                    about: { "@id": entityId },
+                    hasPart: entries.map((entry) => ({ "@id": `${entry.url}#article` })),
+                }],
+            },
+        });
+    }
+    out[cover ? `${prefix}${WHOLE}/index.html` : `${prefix}index.html`] = page({
+        title: cover ? `${docs.title}, complete` : docs.title,
         description: plain(docs.lead, facts, "the document lead"),
-        canonical: indexUrl,
+        canonical: wholeUrl,
         entity: docs.entity,
         stylesheet: options.stylesheet,
         indexing,
@@ -827,22 +880,16 @@ export function buildStatic(
             "@context": "https://schema.org",
             "@graph": [
                 entityJson,
-                {
-                    "@type": siteType,
-                    "@id": `${origin}/#website`,
-                    url: origin,
-                    name: docs.entity.name,
-                    publisher: { "@id": entityId },
-                },
+                siteNode,
                 {
                     "@type": indexType,
-                    "@id": `${indexUrl}#page`,
-                    url: indexUrl,
+                    "@id": `${wholeUrl}#page`,
+                    url: wholeUrl,
                     name: docs.title,
                     isPartOf: { "@id": `${origin}/#website` },
                     about: { "@id": entityId },
                 },
-                faqNode(entries, `${indexUrl}#faq`),
+                faqNode(entries, `${wholeUrl}#faq`),
             ],
         },
     });
@@ -866,7 +913,7 @@ export function buildStatic(
         const nav =
             `<nav class="dd-pager" aria-label="Continue reading">` +
             (prev ? destination("prev", prev) : "") +
-            `<a class="dd-pager-all" href="${escapeHtml(indexPath)}">Complete manual (one page)</a>` +
+            `<a class="dd-pager-all" href="${escapeHtml(wholePath)}">Complete manual (one page)</a>` +
             (next ? destination("next", next) : "") +
             `</nav>`;
 
@@ -890,7 +937,7 @@ export function buildStatic(
             chrome: { bar, rail: railFor(section.id) },
             skipScriptPath: `${indexPath}skip.js`,
             section: true,
-            whole: { url: indexUrl, title: `${docs.title}, complete on one page` },
+            whole: { url: wholeUrl, title: `${docs.title}, complete on one page` },
             // The section is the page, so its title is the page's one h1 — the
             // heading a text extractor takes as the topic.
             body: context + sectionNote + renderSection(section, facts, { headingLevel: 1, ...links }) + nav,
@@ -1119,6 +1166,7 @@ export function buildStatic(
         `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
         [
             { url: indexUrl, modified: newest },
+            ...(cover ? [{ url: wholeUrl, modified: newest }] : []),
             ...entries,
             // One page, so one sitemap entry; its anchors aren't separate URLs.
             ...referenceEntries.slice(0, 1),

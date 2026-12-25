@@ -24,7 +24,7 @@ import { createSearchIndex, renderSearch, mountSearch } from "./search.js";
 
 import { structuralClasses, structuralKeywords } from "./structure.js";
 import { icon } from "./icons.js";
-import { escapeHtml, renderBody, renderLead } from "./render.js";
+import { escapeHtml, renderBody, renderCover, renderLead } from "./render.js";
 import { isGroup, pagesOf, type DocPage, type DocSection, type DocSet } from "./schema.js";
 
 export interface PanelOptions {
@@ -38,6 +38,11 @@ export interface PanelOptions {
     search?: boolean;
     /** Filter rail titles; true uses the `/` focus shortcut. Default false. */
     railFilter?: boolean | { shortcut?: string };
+    /**
+     * Show one page at a time, starting with a front page of chapters, and
+     * reopen where the reader left off. Default false: one long document.
+     */
+    paged?: boolean;
     /** Offer a copy action for each resolved section. Default false. */
     copyPage?: boolean;
     /** Label on the close control. Default "Back". */
@@ -131,13 +136,18 @@ export function mountPanel(
     const basePath = trimmedBase ? `/${trimmedBase}` : "";
     const ordered = flatten(docs.sections);
     const knownIds = new Set(ordered.map((s) => s.id));
-    const content = renderLead(docs) + renderBody(docs);
+    const paged = options.paged === true;
+    const content = paged
+        ? `<div class="dd-front">${renderLead(docs)}${renderCover(docs)}</div>${renderBody(docs)}<nav class="dd-pager" aria-label="Continue reading"></nav>`
+        : renderLead(docs) + renderBody(docs);
     let contentId: string;
     do { contentId = `dd-content-${++panelSequence}`; }
     while (content.includes(`id="${contentId}"`) || document.getElementById(contentId));
 
     let open = false;
     let activeId: string | null = null;
+    /** Paged only: the page on screen, kept while the panel is closed. Null is the front page. */
+    let shown: string | null = null;
     /** The group we last auto-expanded, so a manual collapse is not fought. */
     const collapsedGroups = new Set<string>();
     /**
@@ -177,7 +187,7 @@ export function mountPanel(
     };
 
     const root = document.createElement("dialog");
-    root.className = "dd-overlay";
+    root.className = paged ? "dd-overlay dd-paged" : "dd-overlay";
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
     root.setAttribute("aria-label", docs.title);
@@ -186,15 +196,15 @@ export function mountPanel(
         `<a class="dd-skip" href="#${contentId}">Skip to content</a>` +
         `<div class="dd-bar">` +
         `<button type="button" class="dd-back" data-dd-close>${icon("arrow-left")}${escapeHtml(backLabel)}</button>` +
-        `<span class="dd-bar-page">${escapeHtml(docs.title)}</span>` +
+        (paged ? `<button type="button" class="dd-bar-page" data-dd-front>${escapeHtml(docs.title)}</button>` : `<span class="dd-bar-page">${escapeHtml(docs.title)}</span>`) +
         `<span class="dd-esc">Esc</span>` +
         `</div>` +
         `<div class="dd-body">` +
         `<nav class="dd-nav" aria-label="${escapeHtml(navLabel)}">` +
         `<p class="dd-nav-label">${escapeHtml(navLabel)}</p>` +
         (options.search === false ? "" : renderSearch(createSearchIndex(docs, (id) => `${basePath}/${id}/`))) +
-        `<p class="dd-reading-context" aria-live="polite"></p><progress class="dd-progress" max="${ordered.length || 1}" value="0" aria-label="Manual reading progress"></progress>` +
-        `<nav class="dd-panel-pager" aria-label="Continue reading"></nav>` +
+        (paged ? "" : `<p class="dd-reading-context" aria-live="polite"></p><progress class="dd-progress" max="${ordered.length || 1}" value="0" aria-label="Manual reading progress"></progress>` +
+        `<nav class="dd-panel-pager" aria-label="Continue reading"></nav>`) +
         `<ul class="dd-nav-list">${docs.sections.map(railItem).join("")}</ul>` +
         `</nav>` +
         `<main class="dd-main" id="${contentId}" tabindex="-1">${content}</main>` +
@@ -257,7 +267,12 @@ export function mountPanel(
             const holds = [...group.querySelectorAll("[data-dd-link]")].some(
                 (el) => (el as HTMLElement).dataset.ddLink === id,
             );
-            if (holds && !group.open && !collapsedGroups.has(group.dataset.ddGroup!)) group.open = true;
+            if (paged) group.open = holds;
+            else if (holds && !group.open && !collapsedGroups.has(group.dataset.ddGroup!)) group.open = true;
+        }
+        if (paged) {
+            if (id) replaceUrl(id);
+            return;
         }
         const index = ordered.findIndex((page) => page.id === id);
         const entry = pagesOf(docs.sections)[index];
@@ -275,7 +290,7 @@ export function mountPanel(
 
     /** Recomputes the active section from scroll position, unless pinned. */
     function syncActive(): void {
-        if (pinned) return;
+        if (pinned || paged) return;
         setActive(activeSectionId(body, sectionEls));
     }
 
@@ -294,8 +309,24 @@ export function mountPanel(
         });
     };
 
+    /** Puts one page, or the front page, on screen from its top. */
+    function show(id: string | null): void {
+        shown = id;
+        root.querySelector(".dd-front")!.classList.toggle("is-shown", !id);
+        for (const el of sectionEls) el.classList.toggle("is-shown", el.id === id);
+        const index = ordered.findIndex((page) => page.id === id);
+        const step = (page: DocPage | undefined, rel: string, label: string) => page
+            ? `<a rel="${rel}" href="${escapeHtml(urlFor(page.id))}" data-dd-link="${escapeHtml(page.id)}"><span class="dd-pager-label">${label}</span><span class="dd-pager-title">${escapeHtml(page.title)}</span></a>`
+            : "";
+        root.querySelector(".dd-pager")!.innerHTML = step(id ? ordered[index - 1] : undefined, "prev", "Previous") +
+            step(ordered[index + 1], "next", id ? "Next" : "Start reading");
+        body.scrollTop = 0;
+        setActive(id);
+    }
+
     /** Scrolls a section into view and holds it active. */
     function scrollTo(id: string, smooth = false): void {
+        if (paged) return show(id);
         const el = root.querySelector<HTMLElement>(`.dd-section[id="${CSS.escape(id)}"]`);
         if (!el) return;
         const motion = getComputedStyle(root).getPropertyValue('--dd-motion').trim();
@@ -329,6 +360,7 @@ export function mountPanel(
         }
 
         if (sectionId) scrollTo(sectionId);
+        else if (paged) show(shown);
         else {
             pinned = null;
             body.scrollTop = 0;
@@ -390,6 +422,7 @@ export function mountPanel(
             doClose();
             return;
         }
+        if (el.closest("[data-dd-front]")) return show(null);
         const anchor = el.closest<HTMLElement>("a[data-dd-link]");
         if (anchor) {
             event.preventDefault();

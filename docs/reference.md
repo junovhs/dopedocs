@@ -172,7 +172,8 @@ show the reference yet.
 | `quote` | `{ kind: "quote", text, attribution?, cite? }` |
 | `metrics` | `{ kind: "metrics", items: { value, label, detail? }[] }` |
 | `compare` | `{ kind: "compare", before: { title, text }, after: { title, text } }` |
-| `keys` | `{ kind: "keys", rows: [keys, does][] }` |
+| `keys` | `{ kind: "keys", rows: [keys, does][] }` — `keys` is text, or a list for one press: `[["Ctrl", "K"], "Find"]` draws a cap for each key |
+| `tour` | `{ kind: "tour", image, points: { x, y, title, text }[] }` — a picture with numbered marks and the words for each; `x` and `y` are percent of the picture |
 | `table` | `{ kind: "table", head: string[], rows: string[][] }` — any number of columns; every row must have the same cell count as `head` |
 | `facts` | `{ kind: "facts", title?, mark?, href?, rows: [label, value][] }` — `href` links the head (mark and title) and shows the address; an http(s) URL opens in a new tab. |
 | `image` | `{ kind: "image", src, alt, caption?, width?, height?, srcset?, sizes?, sources?, loading?, fetchPriority?, position?, href? }` |
@@ -575,6 +576,8 @@ Everything the plugin accepts besides `docs`. `buildStatic` takes the same set.
 | `search` | `false` | `true` emits local search and its self-hosted script; complete static reading still works without JavaScript. |
 | `indexing` | `"index"` | `"noindex"` keeps the docs out of search, for a site that is not launched yet: every page carries `<meta name="robots" content="noindex, nofollow">` and robots.txt drops its `Sitemap:` line, since advertising a sitemap of noindex pages contradicts the policy. `sitemap.xml` and `llms.txt` are still written, so launching is a rebuild. |
 | `staleAfterDays` | `365` | How old a fact's `reviewed` date may be before it is reported. |
+| `index` | `"whole"` | What `/docs/` shows. `"cover"` makes it a front page with a card for each chapter and its pages, and moves the whole document to `/docs/all/`. Suits a manual with many pages. |
+| `rail` | `"open"` | `"focused"` opens only the chapter being read. |
 | `fullManualNote` | on | A visible line on every page saying the whole manual is one page (the index), so a reader or an AI assistant landing on one section knows where the rest is. Override the wording with `{ section, index }` using `{title}`, `{link}` and `{words}`; `false` turns it off. |
 | `now` | the clock | Injected for deterministic output. |
 

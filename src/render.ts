@@ -190,7 +190,9 @@ export function renderBlock(
 
         case "keys":
             return `<div class="dd-keys">${block.rows
-                .map(([keys, does]) => `<kbd>${text(keys)}</kbd><span>${text(does)}</span>`)
+                .map(([keys, does]) => (Array.isArray(keys)
+                    ? `<kbd class="dd-chord">${keys.map((key) => `<kbd>${text(key)}</kbd>`).join("")}</kbd>`
+                    : `<kbd>${text(keys)}</kbd>`) + `<span>${text(does)}</span>`)
                 .join("")}</div>`;
 
         case "table":
@@ -238,6 +240,17 @@ export function renderBlock(
                     .join("") +
                 `</div>`
             );
+
+        case "tour":
+            // The marks repeat the numbers of the list below them, so they are hidden from assistive technology.
+            return `<div class="dd-tour"><div class="dd-tour-picture">` +
+                imageFigure({ ...block.image, caption: undefined, href: undefined }, text) +
+                block.points.map(({ x, y }, i) =>
+                    `<span class="dd-tour-mark" style="left:${x}%;top:${y}%" aria-hidden="true">${i + 1}</span>`).join("") +
+                `</div>` +
+                (block.image.caption ? `<p class="dd-figcaption">${text(block.image.caption)}</p>` : "") +
+                `<ol class="dd-tour-points">${block.points.map(({ title, text: body }) =>
+                    `<li><p class="dd-tour-title">${text(title)}</p><p class="dd-tour-text">${text(body)}</p></li>`).join("")}</ol></div>`;
 
         case "video":
             // `controls` and nothing else: no autoplay, no script, no embed.
@@ -328,6 +341,25 @@ export function renderBody(docs: DocSet, options: SectionRenderOptions = {}): st
     return docs.sections
         .map((section) => renderSection(section, docs.facts, options))
         .join("");
+}
+
+/**
+ * The front page's chapters: a card for each, with its pages. A chapter with a
+ * landing, and a page that stands alone, also says what it answers.
+ */
+export function renderCover(docs: DocSet, options: SectionRenderOptions = {}): string {
+    const { sectionHref = anchorHref } = options;
+    const link = (page: DocPage, title = page.title) =>
+        `<a href="${escapeHtml(sectionHref(page.id))}" data-dd-link="${escapeHtml(page.id)}">${escapeHtml(title)}</a>`;
+    const pages = (sections: DocSection[]): string => sections.map((s) =>
+        isGroup(s) ? (s.landing ? `<li>${link(s.landing, s.title)}</li>` : "") + pages(s.children) : `<li>${link(s)}</li>`).join("");
+    return `<ol class="dd-chapters">${docs.sections.map((section) => {
+        const lead = isGroup(section) ? section.landing : section;
+        const list = isGroup(section) ? pages(section.children) : "";
+        return `<li class="dd-chapter"><h2 class="dd-chapter-title">${lead ? link(lead, section.title) : escapeHtml(section.title)}</h2>` +
+            (lead ? `<p class="dd-chapter-text">${inline(lead.answer, docs.facts, `section "${lead.id}"`, sectionHref)}</p>` : "") +
+            (list ? `<ul class="dd-chapter-pages">${list}</ul>` : "") + `</li>`;
+    }).join("")}</ol>`;
 }
 
 /**

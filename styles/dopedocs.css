@@ -2531,3 +2531,76 @@ ol.dd-list { list-style-type: var(--dd-list-number-style, decimal); }
         scroll-behavior: auto !important;
     }
 }
+
+/* ==========================================================================
+   The front page, the picture tour, key caps and the paged panel
+   ========================================================================== */
+
+.dd-chapters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: calc(14px * var(--dd-density));
+    margin: calc(28px * var(--dd-density)) 0;
+    padding: 0;
+    list-style: none;
+}
+.dd-chapter {
+    min-width: 0;
+    padding: calc(20px * var(--dd-density));
+    border: var(--dd-border-width, 1px) solid var(--dd-line);
+    border-radius: var(--dd-radius);
+    background: var(--dd-panel);
+}
+.dd-chapter-title { margin: 0; color: var(--dd-text); font: 700 17px/1.3 var(--dd-display, var(--dd-sans)); }
+.dd-chapter a { color: inherit; text-decoration: none; }
+.dd-chapter a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dd-chapter a:focus-visible { outline: 2px solid var(--dd-accent); outline-offset: 2px; }
+.dd-chapter-text { margin: calc(8px * var(--dd-density)) 0 0; color: var(--dd-text-soft); font-size: 13.5px; line-height: 1.55; }
+.dd-chapter-pages { margin: calc(10px * var(--dd-density)) 0 0; padding: 0; list-style: none; color: var(--dd-text-soft); font-size: 14px; line-height: 1.5; }
+.dd-chapter-pages li { padding: 3px 0; }
+
+.dd-tour { max-width: var(--dd-column); margin: calc(24px * var(--dd-density)) 0; }
+.dd-tour-picture { position: relative; }
+.dd-tour-picture .dd-figure { margin: 0; }
+.dd-tour-picture .dd-media { display: block; width: 100%; height: auto; }
+.dd-tour-mark, .dd-tour-points > li::before {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--dd-accent);
+    color: var(--dd-on-accent);
+    font: 700 13px/1 var(--dd-sans);
+}
+.dd-tour-mark {
+    position: absolute;
+    translate: -50% -50%;
+    box-shadow: 0 0 0 2px var(--dd-on-accent), 0 3px 10px rgb(0 0 0 / 0.35);
+    transition: scale var(--dd-duration) var(--dd-spring);
+}
+.dd-tour-points { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: calc(16px * var(--dd-density)) calc(24px * var(--dd-density)); margin: calc(18px * var(--dd-density)) 0 0; padding: 0; list-style: none; counter-reset: dd-tour; }
+.dd-tour-points > li { position: relative; padding-left: 38px; counter-increment: dd-tour; }
+.dd-tour-points > li::before { content: counter(dd-tour); position: absolute; left: 0; top: 0; }
+.dd-tour-title { margin: 0; color: var(--dd-text); font-size: 14.5px; font-weight: 700; line-height: 26px; }
+.dd-tour-text { margin: 2px 0 0; color: var(--dd-text-soft); font-size: 14px; line-height: 1.55; }
+/* Pointing at the words lifts their mark on the picture. */
+.dd-tour:has(li:nth-child(1):hover) .dd-tour-mark:nth-of-type(1),
+.dd-tour:has(li:nth-child(2):hover) .dd-tour-mark:nth-of-type(2),
+.dd-tour:has(li:nth-child(3):hover) .dd-tour-mark:nth-of-type(3),
+.dd-tour:has(li:nth-child(4):hover) .dd-tour-mark:nth-of-type(4),
+.dd-tour:has(li:nth-child(5):hover) .dd-tour-mark:nth-of-type(5),
+.dd-tour:has(li:nth-child(6):hover) .dd-tour-mark:nth-of-type(6),
+.dd-tour:has(li:nth-child(7):hover) .dd-tour-mark:nth-of-type(7),
+.dd-tour:has(li:nth-child(8):hover) .dd-tour-mark:nth-of-type(8),
+.dd-tour:has(li:nth-child(9):hover) .dd-tour-mark:nth-of-type(9) { scale: 1.5; }
+
+.dd-keys kbd.dd-chord { display: inline-flex; gap: 4px; padding: 0; border: 0; background: none; }
+
+button.dd-bar-page { appearance: none; padding: 8px 0; border: 0; background: none; cursor: pointer; }
+button.dd-bar-page:hover { color: var(--dd-on-ink-strong); }
+.dd-paged .dd-front:not(.is-shown), .dd-paged .dd-section:not(.is-shown), .dd-paged .dd-group:not(:has(.is-shown)) { display: none; }
+.dd-paged .is-shown { animation: dd-page-in var(--dd-duration) var(--dd-ease); }
+.dd-paged .dd-section.is-shown { margin-top: 0; padding-top: 0; border-top: 0; }
+@keyframes dd-page-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .dd-paged .is-shown { animation: none; } .dd-tour-mark { transition: none; } }
